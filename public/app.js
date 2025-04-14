@@ -34,7 +34,7 @@ const app = Vue.createApp({
           moveY: 0,
           maxDistance: 40,
           lastTapTime: 0,
-          tapThreshold: 2000, //tap and release to count as tap
+          tapThreshold: 200, //tap and release to count as tap
         },
       },
       keys: {},
@@ -151,11 +151,22 @@ const app = Vue.createApp({
   },
   methods: {
     //mobile setup
+    // Replace these methods in app.js
+
     setupTouchControls() {
       const moveJoystickArea = document.getElementById("moveJoystickArea");
       const aimJoystickArea = document.getElementById("aimJoystickArea");
       const moveJoystick = document.getElementById("moveJoystick");
       const aimJoystick = document.getElementById("aimJoystick");
+
+      // Create a separate fire button for more reliable firing
+      if (!document.getElementById("fireButton")) {
+        const fireButton = document.createElement("div");
+        fireButton.id = "fireButton";
+        fireButton.className = "fire-button";
+        fireButton.innerText = "FIRE";
+        document.querySelector(".mobile-controls").appendChild(fireButton);
+      }
 
       // Create aim line indicator if it doesn't exist
       if (!aimJoystickArea.querySelector(".aim-line")) {
@@ -174,6 +185,7 @@ const app = Vue.createApp({
       this.touchControls = {
         moveJoystick: {
           active: false,
+          touchId: null, // Store touch identifier
           startX: 0,
           startY: 0,
           moveX: 0,
@@ -182,118 +194,160 @@ const app = Vue.createApp({
         },
         aimJoystick: {
           active: false,
+          touchId: null, // Store touch identifier
           startX: 0,
           startY: 0,
           moveX: 0,
           moveY: 0,
           maxDistance: 40,
-          lastTapTime: 0,
-          tapThreshold: 200,
         },
       };
 
-      //MOVE JOYSTICK
-      // Handle move joystick touch events
+      // MOVE JOYSTICK - Multi-touch support
       moveJoystickArea.addEventListener("touchstart", (e) => {
         e.preventDefault();
-        this.handleMoveJoystickStart(e.touches[0], moveJoystickArea);
+        if (!this.touchControls.moveJoystick.active) {
+          const touch = e.changedTouches[0];
+          this.touchControls.moveJoystick.touchId = touch.identifier;
+          this.handleMoveJoystickStart(touch, moveJoystickArea);
+        }
       });
 
-      moveJoystickArea.addEventListener("touchmove", (e) => {
-        e.preventDefault();
-        this.handleMoveJoystickMove(e.touches[0], moveJoystickArea);
+      document.addEventListener(
+        "touchmove",
+        (e) => {
+          e.preventDefault();
+          // Find our specific touch
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            const touch = e.changedTouches[i];
+            if (
+              this.touchControls.moveJoystick.active &&
+              touch.identifier === this.touchControls.moveJoystick.touchId
+            ) {
+              this.handleMoveJoystickMove(touch, moveJoystickArea);
+              break;
+            }
+          }
+        },
+        { passive: false }
+      );
+
+      document.addEventListener("touchend", (e) => {
+        // Find our specific touch
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const touch = e.changedTouches[i];
+          if (touch.identifier === this.touchControls.moveJoystick.touchId) {
+            this.handleMoveJoystickEnd();
+            break;
+          }
+        }
       });
 
-      moveJoystickArea.addEventListener("touchend", () => {
-        this.handleMoveJoystickEnd();
-      });
-
-      // Handle move joystick mouse events for testing on desktop
-      moveJoystickArea.addEventListener("mousedown", (e) => {
-        e.preventDefault();
-        this.handleMoveJoystickStart(e, moveJoystickArea);
-
-        const handleMouseMove = (e) => {
-          this.handleMoveJoystickMove(e, moveJoystickArea);
-        };
-
-        const handleMouseUp = () => {
-          this.handleMoveJoystickEnd();
-          document.removeEventListener("mousemove", handleMouseMove);
-          document.removeEventListener("mouseup", handleMouseUp);
-        };
-
-        document.addEventListener("mousemove", handleMouseMove);
-        document.addEventListener("mouseup", handleMouseUp);
-      });
-
-      //AIM JOYSTICK
-      // Handle aim joystick touch events
+      // AIM JOYSTICK - Multi-touch support
       aimJoystickArea.addEventListener("touchstart", (e) => {
         e.preventDefault();
-        this.touchControls.aimJoystick.lastTapTime = Date.now();
-        this.handleAimJoystickStart(e.touches[0], aimJoystickArea);
-      });
-
-      aimJoystickArea.addEventListener("touchmove", (e) => {
-        e.preventDefault();
-        this.handleAimJoystickMove(e.touches[0], aimJoystickArea);
-      });
-
-      aimJoystickArea.addEventListener("touchend", () => {
-        const elapsed = Date.now() - this.touchControls.aimJoystick.lastTapTime;
-
-        // If this was a quick tap, fire!
-        if (
-          elapsed < this.touchControls.aimJoystick.tapThreshold &&
-          Math.abs(this.touchControls.aimJoystick.moveX) < 10 &&
-          Math.abs(this.touchControls.aimJoystick.moveY) < 10
-        ) {
-          this.sendShoot();
+        if (!this.touchControls.aimJoystick.active) {
+          const touch = e.changedTouches[0];
+          this.touchControls.aimJoystick.touchId = touch.identifier;
+          this.handleAimJoystickStart(touch, aimJoystickArea);
         }
-
-        this.handleAimJoystickEnd();
       });
 
-      // Handle aim joystick mouse events for testing on desktop
+      document.addEventListener(
+        "touchmove",
+        (e) => {
+          e.preventDefault();
+          // Find our specific touch
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            const touch = e.changedTouches[i];
+            if (
+              this.touchControls.aimJoystick.active &&
+              touch.identifier === this.touchControls.aimJoystick.touchId
+            ) {
+              this.handleAimJoystickMove(touch, aimJoystickArea);
+              break;
+            }
+          }
+        },
+        { passive: false }
+      );
+
+      document.addEventListener("touchend", (e) => {
+        // Find our specific touch
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const touch = e.changedTouches[i];
+          if (touch.identifier === this.touchControls.aimJoystick.touchId) {
+            this.handleAimJoystickEnd();
+            break;
+          }
+        }
+      });
+
+      // Separate fire button for more reliable firing
+      const fireButton = document.getElementById("fireButton");
+      fireButton.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        this.sendShoot();
+        fireButton.classList.add("active");
+      });
+
+      fireButton.addEventListener("touchend", () => {
+        fireButton.classList.remove("active");
+      });
+
+      // Mouse event handling for desktop testing
+      moveJoystickArea.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        if (!this.touchControls.moveJoystick.active) {
+          this.handleMoveJoystickStart(e, moveJoystickArea);
+
+          const handleMouseMove = (e) => {
+            this.handleMoveJoystickMove(e, moveJoystickArea);
+          };
+
+          const handleMouseUp = () => {
+            this.handleMoveJoystickEnd();
+            document.removeEventListener("mousemove", handleMouseMove);
+            document.removeEventListener("mouseup", handleMouseUp);
+          };
+
+          document.addEventListener("mousemove", handleMouseMove);
+          document.addEventListener("mouseup", handleMouseUp);
+        }
+      });
+
       aimJoystickArea.addEventListener("mousedown", (e) => {
         e.preventDefault();
-        this.touchControls.aimJoystick.lastTapTime = Date.now();
-        this.handleAimJoystickStart(e, aimJoystickArea);
+        if (!this.touchControls.aimJoystick.active) {
+          this.handleAimJoystickStart(e, aimJoystickArea);
 
-        const handleMouseMove = (e) => {
-          this.handleAimJoystickMove(e, aimJoystickArea);
-        };
+          const handleMouseMove = (e) => {
+            this.handleAimJoystickMove(e, aimJoystickArea);
+          };
 
-        const handleMouseUp = () => {
-          const elapsed =
-            Date.now() - this.touchControls.aimJoystick.lastTapTime;
+          const handleMouseUp = () => {
+            this.handleAimJoystickEnd();
+            document.removeEventListener("mousemove", handleMouseMove);
+            document.removeEventListener("mouseup", handleMouseUp);
+          };
 
-          // If this was a quick click, fire!
-          if (
-            elapsed < this.touchControls.aimJoystick.tapThreshold &&
-            Math.abs(this.touchControls.aimJoystick.moveX) < 10 &&
-            Math.abs(this.touchControls.aimJoystick.moveY) < 10
-          ) {
-            this.sendShoot();
-          }
-
-          this.handleAimJoystickEnd();
-          document.removeEventListener("mousemove", handleMouseMove);
-          document.removeEventListener("mouseup", handleMouseUp);
-        };
-
-        document.addEventListener("mousemove", handleMouseMove);
-        document.addEventListener("mouseup", handleMouseUp);
+          document.addEventListener("mousemove", handleMouseMove);
+          document.addEventListener("mouseup", handleMouseUp);
+        }
       });
 
-      // Make mobile controls visible if on mobile device
-      if (this.isMobile) {
-        document.querySelector(".mobile-controls").style.display = "flex";
-      } else {
-        // Optional: show mobile controls on desktop for testing
-        document.querySelector(".mobile-controls").style.display = "flex";
-      }
+      fireButton.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        this.sendShoot();
+        fireButton.classList.add("active");
+      });
+
+      fireButton.addEventListener("mouseup", () => {
+        fireButton.classList.remove("active");
+      });
+
+      // Make mobile controls visible
+      document.querySelector(".mobile-controls").style.display = "flex";
     },
 
     handleMoveJoystickStart(event, joystickArea) {
@@ -359,6 +413,7 @@ const app = Vue.createApp({
       if (!this.touchControls.moveJoystick.active) return;
 
       this.touchControls.moveJoystick.active = false;
+      this.touchControls.moveJoystick.touchId = null;
       this.touchControls.moveJoystick.moveX = 0;
       this.touchControls.moveJoystick.moveY = 0;
 
@@ -431,6 +486,7 @@ const app = Vue.createApp({
       if (!this.touchControls.aimJoystick.active) return;
 
       this.touchControls.aimJoystick.active = false;
+      this.touchControls.aimJoystick.touchId = null;
       this.touchControls.aimJoystick.moveX = 0;
       this.touchControls.aimJoystick.moveY = 0;
 
@@ -438,7 +494,6 @@ const app = Vue.createApp({
       const joystick = document.getElementById("aimJoystick");
       joystick.style.transform = `translate(-50%, -50%)`;
     },
-
     //interpolation lerp function
     lerp(a, b, t) {
       return a + (b - a) * t;

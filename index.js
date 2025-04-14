@@ -289,7 +289,7 @@ setInterval(() => {
       ws.send(stateJson);
     }
   }
-}, 1000 / 120); // 30 FPS update
+}, 1000 / 60); // 30 FPS update
 
 const PORT = process.env.PORT || 8080;
 server.listen(PORT, () => {
