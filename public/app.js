@@ -8,12 +8,18 @@ const app = Vue.createApp({
         shields: [],
         arrows: [],
         towerHP: { left: 150, right: 150 },
+        towers: {
+          left: { x: 20, y: 150 },
+          right: { x: 360, y: 150 },
+        },
       },
+
       keys: {},
       aimPosition: { x: 0, y: 0 },
       arrowSprite: new Image(),
       shieldSprite: new Image(),
       towerSprite: new Image(),
+      projectileSprite: new Image(),
     };
   },
   mounted() {
@@ -25,6 +31,7 @@ const app = Vue.createApp({
     this.arrowSprite.src = "sprites/arrow.png";
     this.shieldSprite.src = "sprites/shield.png";
     this.towerSprite.src = "sprites/tower.png";
+    this.projectileSprite.src = "sprites/actualarrow.png";
 
     // WebSocket setup
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -147,7 +154,7 @@ const app = Vue.createApp({
       ctx.clearRect(0, 0, 400, 300);
 
       // Background
-      ctx.fillStyle = "#e0f7fa";
+      ctx.fillStyle = "#dd6358";
       ctx.fillRect(0, 0, 400, 300);
 
       // Ground
@@ -164,8 +171,26 @@ const app = Vue.createApp({
       ctx.setLineDash([]);
 
       // Draw towers
-      ctx.drawImage(this.towerSprite, 0, 130, 40, 40);
-      ctx.drawImage(this.towerSprite, 360, 130, 40, 40);
+      if (this.gameState.towers) {
+        ctx.drawImage(
+          this.towerSprite,
+          this.gameState.towers.left.x - 20,
+          this.gameState.towers.left.y - 20,
+          40,
+          40
+        );
+        ctx.drawImage(
+          this.towerSprite,
+          this.gameState.towers.right.x - 20,
+          this.gameState.towers.right.y - 20,
+          40,
+          40
+        );
+      } else {
+        // Fallback to original positions if towers data isn't available
+        ctx.drawImage(this.towerSprite, 0, 130, 40, 40);
+        ctx.drawImage(this.towerSprite, 360, 130, 40, 40);
+      }
 
       // Draw tower health bars
       ctx.fillStyle = "red";
@@ -242,7 +267,7 @@ const app = Vue.createApp({
         ctx.save();
         ctx.translate(a.x, a.y);
         ctx.rotate(a.angle);
-        ctx.drawImage(this.arrowSprite, -8, -8, 16, 16);
+        ctx.drawImage(this.projectileSprite, -8, -8, 16, 16);
         ctx.restore();
       }
     },

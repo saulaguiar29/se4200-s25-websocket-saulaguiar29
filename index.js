@@ -14,6 +14,10 @@ app.use(express.static(path.join(__dirname, "public")));
 const players = {};
 const arrows = [];
 const towerHP = { left: 150, right: 150 };
+const towers = {
+  left: { x: 20, y: 150, direction: 1, speed: 1 },
+  right: { x: 360, y: 150, direction: 1, speed: 1 },
+};
 
 // Add automated shield characters that move up and down
 const shields = [
@@ -138,6 +142,27 @@ setInterval(() => {
     }
   }
 
+  //  Move towers up and down
+  towers.left.y += towers.left.direction * towers.left.speed;
+  towers.right.y += towers.right.direction * towers.right.speed;
+
+  // Bounce towers off the top and bottom boundaries
+  if (towers.left.y <= 80) {
+    towers.left.y = 80;
+    towers.left.direction = 1;
+  } else if (towers.left.y >= 220) {
+    towers.left.y = 220;
+    towers.left.direction = -1;
+  }
+
+  if (towers.right.y <= 80) {
+    towers.right.y = 80;
+    towers.right.direction = 1;
+  } else if (towers.right.y >= 220) {
+    towers.right.y = 220;
+    towers.right.direction = -1;
+  }
+
   // Move arrows
   for (let i = arrows.length - 1; i >= 0; i--) {
     const arrow = arrows[i];
@@ -187,10 +212,16 @@ setInterval(() => {
     if (collided) continue;
 
     // Check for tower hits
-    if (arrow.x <= 40 && arrow.y >= 130 && arrow.y <= 170) {
+    if (
+      arrow.x <= towers.left.x + 20 &&
+      Math.abs(arrow.y - towers.left.y) < 40
+    ) {
       towerHP.left = Math.max(0, towerHP.left - 5);
       arrows.splice(i, 1);
-    } else if (arrow.x >= 360 && arrow.y >= 130 && arrow.y <= 170) {
+    } else if (
+      arrow.x >= towers.right.x - 20 &&
+      Math.abs(arrow.y - towers.right.y) < 40
+    ) {
       towerHP.right = Math.max(0, towerHP.right - 5);
       arrows.splice(i, 1);
     }
@@ -214,6 +245,7 @@ setInterval(() => {
     shields,
     arrows,
     towerHP,
+    towers, // Add the towers to the game state
   };
 
   const stateJson = JSON.stringify(state);
