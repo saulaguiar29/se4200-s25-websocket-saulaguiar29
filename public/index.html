@@ -17,6 +17,12 @@
         <p>Space or Click - Shoot arrows</p>
         <p>Destroy the enemy tower but protect yours!</p>
       </div>
+      <div class="game-status" v-if="gameOver">
+        <h2>
+          {{ winner === "left" ? "Left Side Wins!" : "Right Side Wins!" }}
+        </h2>
+        <button @click="restartGame" class="restart-button">Play Again</button>
+      </div>
     </div>
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script src="app.js"></script>

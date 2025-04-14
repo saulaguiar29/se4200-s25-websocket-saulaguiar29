@@ -75,3 +75,32 @@ p {
 .tower {
   background-image: url("sprites/tower.png");
 }
+
+.game-status {
+  margin: 15px auto;
+  padding: 15px;
+  background-color: rgba(0, 0, 0, 0.8);
+  border: 2px solid #00bcd4;
+  border-radius: 10px;
+  max-width: 400px;
+}
+
+.game-status h2 {
+  color: #ffffff;
+  margin-bottom: 15px;
+}
+
+.restart-button {
+  background-color: #00bcd4;
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  font-size: 16px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background-color 0.3s;
+}
+
+.restart-button:hover {
+  background-color: #00a0b7;
+}
