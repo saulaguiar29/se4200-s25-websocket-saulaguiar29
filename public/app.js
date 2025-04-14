@@ -45,7 +45,23 @@ const app = Vue.createApp({
       if (data.type === "playerId") {
         this.playerId = data.id;
       } else if (data.type === "updateState") {
-        this.gameState = data;
+        //this.gameState = data;
+        //interpolation renderX/renderY smooth movement
+        const newPlayers = {};
+        for (const id in data.players) {
+          const incoming = data.players[id];
+          const existing = this.gameState.players[id] || {};
+          newPlayers[id] = {
+            ...incoming,
+            renderX: existing.renderX ?? incoming.x,
+            renderY: existing.renderY ?? incoming.y,
+          };
+          this.gameState.players = newPlayers;
+          this.gameState.shields = data.shields;
+          this.gameState.arrows = data.arrows;
+          this.gameState.towerHP = data.towerHP;
+          this.gameState.towers = data.towers;
+        }
       } else if (data.type === "stunned") {
         if (data.target === this.playerId) {
           console.log("You were stunned!");
@@ -110,6 +126,11 @@ const app = Vue.createApp({
     requestAnimationFrame(this.gameLoop);
   },
   methods: {
+    //interpolation lerp function
+    lerp(a, b, t) {
+      return a + (b - a) * t;
+    },
+
     gameLoop() {
       if (!this.playerId || !this.gameState.players[this.playerId]) {
         requestAnimationFrame(this.gameLoop);
@@ -139,6 +160,13 @@ const app = Vue.createApp({
           this.keys[" "] = false; // prevent spamming
         }
       }
+
+      //interpolation
+      for (const id in this.gameState.players) {
+        const p = this.gameState.players[id];
+        p.renderX = this.lerp(p.renderX, p.x, 0.2);
+        p.renderY = this.lerp(p.renderY, p.y, 0.2);
+      } //smooth movement for players
 
       this.renderGame();
       requestAnimationFrame(this.gameLoop);
@@ -238,7 +266,8 @@ const app = Vue.createApp({
         ctx.save();
 
         // Translate to player position
-        ctx.translate(p.x, p.y);
+        //ctx.translate(p.x, p.y);
+        ctx.translate(p.renderX, p.renderY); //interpolation
 
         // Rotate based on aim angle
         ctx.rotate(p.aimAngle);
@@ -253,7 +282,8 @@ const app = Vue.createApp({
         if (p.stunned) {
           ctx.fillStyle = "rgba(255, 255, 0, 0.5)";
           ctx.beginPath();
-          ctx.arc(p.x, p.y, 20, 0, Math.PI * 2);
+          //ctx.arc(p.x, p.y, 20, 0, Math.PI * 2);
+          ctx.arc(p.renderX, p.renderY, 20, 0, Math.PI * 2); //interpolation
           ctx.fill();
         }
 
@@ -262,7 +292,8 @@ const app = Vue.createApp({
           ctx.strokeStyle = "rgba(0, 0, 255, 0.7)";
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
+          //ctx.moveTo(p.x, p.y);
+          ctx.moveTo(p.renderX, p.renderY); //interpolation
           const lineLength = 30;
           ctx.lineTo(
             p.x + Math.cos(p.aimAngle) * lineLength,
@@ -274,6 +305,7 @@ const app = Vue.createApp({
           ctx.fillStyle = "blue";
           ctx.font = "10px Arial";
           ctx.fillText("YOU", p.x - 10, p.y - 20);
+          ctx.fillText("YOU", p.renderX - 10, p.renderY - 20); // interpolation
         }
       }
 
