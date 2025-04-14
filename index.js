@@ -106,8 +106,8 @@ setInterval(() => {
   // Check for game over condition
   if (towerHP.left <= 0 || towerHP.right <= 0) {
     // Reset game
-    towerHP.left = 100;
-    towerHP.right = 100;
+    towerHP.left = 150;
+    towerHP.right = 150;
     arrows.length = 0; // Clear all arrows
 
     // Broadcast game reset

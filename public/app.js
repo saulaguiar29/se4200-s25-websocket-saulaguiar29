@@ -7,7 +7,7 @@ const app = Vue.createApp({
         players: {},
         shields: [],
         arrows: [],
-        towerHP: { left: 100, right: 100 },
+        towerHP: { left: 150, right: 150 },
       },
       keys: {},
       aimPosition: { x: 0, y: 0 },
@@ -17,7 +17,7 @@ const app = Vue.createApp({
     };
   },
   mounted() {
-    // Use the existing canvas instead of creating a new one
+    // Existing canvas is used
     const canvas = document.getElementById("gameCanvas");
     this.ctx = canvas.getContext("2d");
 
