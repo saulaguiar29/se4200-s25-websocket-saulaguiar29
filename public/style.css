@@ -1,3 +1,7 @@
+* {
+  font-family: "Tiny5", sans-serif;
+}
+
 body {
   margin: 0;
   font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
@@ -103,4 +107,88 @@ p {
 
 .restart-button:hover {
   background-color: #00a0b7;
+}
+
+/* Mobile Controls */
+.mobile-controls {
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  margin: 20px auto;
+  height: 120px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.joystick-container,
+.fire-button-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 45%;
+}
+
+.joystick-area {
+  width: 100px;
+  height: 100px;
+  background-color: rgba(0, 188, 212, 0.3);
+  border: 2px solid #00bcd4;
+  border-radius: 50%;
+  position: relative;
+  touch-action: none;
+}
+
+.joystick {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  background-color: rgba(0, 188, 212, 0.8);
+  border-radius: 50%;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.fire-button {
+  width: 80px;
+  height: 80px;
+  background-color: rgba(255, 59, 59, 0.8);
+  border: 2px solid #ff3b3b;
+  border-radius: 50%;
+  color: white;
+  font-size: 16px;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+}
+
+.fire-button:active {
+  background-color: rgba(255, 0, 0, 1);
+  transform: scale(0.95);
+}
+
+/* Make controls responsive */
+@media screen and (max-width: 500px) {
+  .mobile-controls {
+    height: 100px;
+  }
+
+  .joystick-area {
+    width: 80px;
+    height: 80px;
+  }
+
+  .joystick {
+    width: 30px;
+    height: 30px;
+  }
+
+  .fire-button {
+    width: 60px;
+    height: 60px;
+    font-size: 14px;
+  }
 }

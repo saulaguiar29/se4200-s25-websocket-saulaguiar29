@@ -144,9 +144,9 @@ setInterval(() => {
     gameState.winner = towerHP.left <= 0 ? "right" : "left";
 
     // Reset game
-    towerHP.left = 150;
-    towerHP.right = 150;
-    arrows.length = 0; // Clear all arrows
+    // towerHP.left = 150;
+    // towerHP.right = 150;
+    // arrows.length = 0; // Clear all arrows
 
     // Broadcast game reset
     const resetMsg = JSON.stringify({
@@ -289,7 +289,7 @@ setInterval(() => {
       ws.send(stateJson);
     }
   }
-}, 1000 / 30); // 30 FPS update
+}, 1000 / 45); // 30 FPS update
 
 const PORT = process.env.PORT || 8080;
 server.listen(PORT, () => {

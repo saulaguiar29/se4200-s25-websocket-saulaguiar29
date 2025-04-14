@@ -15,7 +15,23 @@ const app = Vue.createApp({
       },
       gameOver: false,
       winner: null,
-
+      //mobile stuff
+      isMobile: false,
+      touchControls: {
+        joystick: {
+          active: false,
+          startX: 0,
+          startY: 0,
+          moveX: 0,
+          moveY: 0,
+          maxDistance: 50,
+        },
+        aiming: {
+          active: false,
+          x: 0,
+          y: 0,
+        },
+      },
       keys: {},
       aimPosition: { x: 0, y: 0 },
       arrowSprite: new Image(),
@@ -25,6 +41,9 @@ const app = Vue.createApp({
     };
   },
   mounted() {
+    //mobile controls are setup
+    this.setupTouchControls();
+
     // Existing canvas is used
     const canvas = document.getElementById("gameCanvas");
     this.ctx = canvas.getContext("2d");
@@ -126,6 +145,147 @@ const app = Vue.createApp({
     requestAnimationFrame(this.gameLoop);
   },
   methods: {
+    //mobile setup
+    setupTouchControls() {
+      const joystickArea = document.getElementById("joystickArea");
+      const fireButton = document.getElementById("fireButton");
+
+      // Joystick touch events
+      joystickArea.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        const touch = e.touches[0];
+        const rect = joystickArea.getBoundingClientRect();
+
+        this.touchControls.joystick.active = true;
+        this.touchControls.joystick.startX = touch.clientX - rect.left;
+        this.touchControls.joystick.startY = touch.clientY - rect.top;
+      });
+
+      joystickArea.addEventListener("touchmove", (e) => {
+        if (!this.touchControls.joystick.active) return;
+        e.preventDefault();
+
+        const touch = e.touches[0];
+        const rect = joystickArea.getBoundingClientRect();
+
+        let moveX =
+          touch.clientX - rect.left - this.touchControls.joystick.startX;
+        let moveY =
+          touch.clientY - rect.top - this.touchControls.joystick.startY;
+
+        // Calculate distance from center
+        const distance = Math.sqrt(moveX * moveX + moveY * moveY);
+        const maxDist = this.touchControls.joystick.maxDistance;
+
+        // Limit to max distance
+        if (distance > maxDist) {
+          const ratio = maxDist / distance;
+          moveX *= ratio;
+          moveY *= ratio;
+        }
+
+        // Update joystick position visually
+        const joystick = document.getElementById("joystick");
+        joystick.style.transform = `translate(${moveX}px, ${moveY}px)`;
+
+        // Move player based on joystick position
+        if (
+          this.playerId &&
+          this.gameState.players[this.playerId] &&
+          !this.gameState.players[this.playerId].stunned
+        ) {
+          const player = this.gameState.players[this.playerId];
+          const moveSpeed = 4;
+
+          // Scale joystick movement to game movement
+          const normalizedX = (moveX / maxDist) * moveSpeed;
+          const normalizedY = (moveY / maxDist) * moveSpeed;
+
+          this.sendMove(player.x + normalizedX, player.y + normalizedY);
+        }
+      });
+
+      // Reset joystick on touch end
+      joystickArea.addEventListener("touchend", (e) => {
+        e.preventDefault();
+        this.touchControls.joystick.active = false;
+
+        // Reset joystick position visually
+        const joystick = document.getElementById("joystick");
+        joystick.style.transform = "translate(0px, 0px)";
+      });
+
+      // Mouse events for joystick (for non-touch devices)
+      joystickArea.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        const rect = joystickArea.getBoundingClientRect();
+
+        this.touchControls.joystick.active = true;
+        this.touchControls.joystick.startX = e.clientX - rect.left;
+        this.touchControls.joystick.startY = e.clientY - rect.top;
+      });
+
+      document.addEventListener("mousemove", (e) => {
+        if (!this.touchControls.joystick.active) return;
+
+        const rect = joystickArea.getBoundingClientRect();
+
+        let moveX = e.clientX - rect.left - this.touchControls.joystick.startX;
+        let moveY = e.clientY - rect.top - this.touchControls.joystick.startY;
+
+        // Calculate distance from center
+        const distance = Math.sqrt(moveX * moveX + moveY * moveY);
+        const maxDist = this.touchControls.joystick.maxDistance;
+
+        // Limit to max distance
+        if (distance > maxDist) {
+          const ratio = maxDist / distance;
+          moveX *= ratio;
+          moveY *= ratio;
+        }
+
+        // Update joystick position visually
+        const joystick = document.getElementById("joystick");
+        joystick.style.transform = `translate(${moveX}px, ${moveY}px)`;
+
+        // Move player based on joystick position
+        if (
+          this.playerId &&
+          this.gameState.players[this.playerId] &&
+          !this.gameState.players[this.playerId].stunned
+        ) {
+          const player = this.gameState.players[this.playerId];
+          const moveSpeed = 4;
+
+          // Scale joystick movement to game movement
+          const normalizedX = (moveX / maxDist) * moveSpeed;
+          const normalizedY = (moveY / maxDist) * moveSpeed;
+
+          this.sendMove(player.x + normalizedX, player.y + normalizedY);
+        }
+      });
+
+      document.addEventListener("mouseup", () => {
+        if (!this.touchControls.joystick.active) return;
+
+        this.touchControls.joystick.active = false;
+
+        // Reset joystick position visually
+        const joystick = document.getElementById("joystick");
+        joystick.style.transform = "translate(0px, 0px)";
+      });
+
+      // Fire button events
+      fireButton.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        this.sendShoot();
+      });
+
+      fireButton.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        this.sendShoot();
+      });
+    },
     //interpolation lerp function
     lerp(a, b, t) {
       return a + (b - a) * t;
