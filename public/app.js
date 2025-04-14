@@ -13,6 +13,8 @@ const app = Vue.createApp({
           right: { x: 360, y: 150 },
         },
       },
+      gameOver: false,
+      winner: null,
 
       keys: {},
       aimPosition: { x: 0, y: 0 },
@@ -37,6 +39,7 @@ const app = Vue.createApp({
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     this.socket = new WebSocket(`${protocol}//${window.location.host}`);
 
+    //websocket message handler
     this.socket.onmessage = (event) => {
       const data = JSON.parse(event.data);
       if (data.type === "playerId") {
@@ -47,8 +50,14 @@ const app = Vue.createApp({
         if (data.target === this.playerId) {
           console.log("You were stunned!");
         }
-      } else if (data.type === "gameReset") {
+      } else if (data.type === "gameOver") {
+        this.gameOver = true;
+        this.winner = data.winner;
         console.log(`Game over! ${data.winner} side wins!`);
+      } else if (data.type === "gameRestart") {
+        this.gameOver = false;
+        this.winner = null;
+        console.log("Game restarted!");
       }
     };
 
@@ -149,6 +158,13 @@ const app = Vue.createApp({
         this.socket.send(JSON.stringify({ type: "shoot" }));
       }
     },
+
+    restartGame() {
+      if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+        this.socket.send(JSON.stringify({ type: "restartGame" }));
+      }
+    },
+
     renderGame() {
       const ctx = this.ctx;
       ctx.clearRect(0, 0, 400, 300);
@@ -269,6 +285,44 @@ const app = Vue.createApp({
         ctx.rotate(a.angle);
         ctx.drawImage(this.projectileSprite, -8, -8, 16, 16);
         ctx.restore();
+      }
+      if (this.gameOver) {
+        // Semi-transparent overlay
+        ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+        ctx.fillRect(0, 0, 400, 300);
+
+        // Winner text
+        ctx.fillStyle = "white";
+        ctx.font = "30px Arial";
+        ctx.textAlign = "center";
+        const winnerText =
+          this.winner === "left" ? "Left Side Wins!" : "Right Side Wins!";
+        ctx.fillText(winnerText, 200, 130);
+
+        // Play again button
+        ctx.fillStyle = "#00bcd4";
+        ctx.fillRect(120, 170, 160, 40);
+        ctx.fillStyle = "white";
+        ctx.font = "20px Arial";
+        ctx.fillText("Play Again", 200, 197);
+
+        // Add click handler for the button if not already added
+        if (!this.restartButtonAdded) {
+          const canvas = document.getElementById("gameCanvas");
+          canvas.addEventListener("click", (e) => {
+            if (this.gameOver) {
+              const rect = canvas.getBoundingClientRect();
+              const x = e.clientX - rect.left;
+              const y = e.clientY - rect.top;
+
+              // Check if click is on the Play Again button
+              if (x >= 120 && x <= 280 && y >= 170 && y <= 210) {
+                this.restartGame();
+              }
+            }
+          });
+          this.restartButtonAdded = true;
+        }
       }
     },
   },

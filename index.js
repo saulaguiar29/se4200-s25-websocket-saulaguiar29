@@ -19,6 +19,12 @@ const towers = {
   right: { x: 360, y: 150, direction: 1, speed: 1 },
 };
 
+//gamestate variable
+const gameState = {
+  isActive: true,
+  winner: null,
+};
+
 // Add automated shield characters that move up and down
 const shields = [
   { id: "shield-left", x: 50, y: 150, direction: { y: 40 } },
@@ -67,6 +73,30 @@ wss.on("connection", (ws) => {
       const maxX = isLeftSide ? 190 : 390;
 
       switch (data.type) {
+        //restart game cases
+        case "restartGame":
+          if (!gameState.isActive) {
+            // Reset game
+            towerHP.left = 150;
+            towerHP.right = 150;
+            arrows.length = 0; // Clear all arrows
+            gameState.isActive = true;
+            gameState.winner = null;
+
+            // Broadcast game restart to all players
+            const restartMsg = JSON.stringify({
+              type: "gameRestart",
+            });
+
+            for (const pid in players) {
+              if (players[pid].ws.readyState === WebSocket.OPEN) {
+                players[pid].ws.send(restartMsg);
+                players[pid].stunned = false;
+              }
+            }
+          }
+          break;
+
         case "move":
           // Constrain player position within their side of the field
           player.x = Math.max(minX, Math.min(maxX, data.x));
@@ -109,6 +139,10 @@ wss.on("connection", (ws) => {
 setInterval(() => {
   // Check for game over condition
   if (towerHP.left <= 0 || towerHP.right <= 0) {
+    // Set game state
+    gameState.isActive = false;
+    gameState.winner = towerHP.left <= 0 ? "right" : "left";
+
     // Reset game
     towerHP.left = 150;
     towerHP.right = 150;
@@ -116,8 +150,8 @@ setInterval(() => {
 
     // Broadcast game reset
     const resetMsg = JSON.stringify({
-      type: "gameReset",
-      winner: towerHP.left <= 0 ? "right" : "left",
+      type: "gameOver",
+      winner: gameState.winner,
     });
 
     for (const pid in players) {
