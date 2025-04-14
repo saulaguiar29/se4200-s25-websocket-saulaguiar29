@@ -26,10 +26,15 @@ const app = Vue.createApp({
           moveY: 0,
           maxDistance: 50,
         },
-        aiming: {
+        aimingJoystick: {
           active: false,
-          x: 0,
-          y: 0,
+          startX: 0,
+          startY: 0,
+          moveX: 0,
+          moveY: 0,
+          maxDistance: 40,
+          lastTapTime: 0,
+          tapThreshold: 200, //tap and release to count as tap
         },
       },
       keys: {},
@@ -147,145 +152,246 @@ const app = Vue.createApp({
   methods: {
     //mobile setup
     setupTouchControls() {
-      const joystickArea = document.getElementById("joystickArea");
-      const fireButton = document.getElementById("fireButton");
+      const moveJoystickArea = document.getElementById("moveJoystickArea");
+      const aimJoystickArea = document.getElementById("aimJoystickArea");
 
-      // Joystick touch events
-      joystickArea.addEventListener("touchstart", (e) => {
+      // Create aim line indicator
+      const aimLine = document.createElement("div");
+      aimLine.className = "aim-line";
+      aimJoystickArea.appendChild(aimLine);
+
+      //MOVE JOYSTICK
+      // Handle move joystick touch events
+      moveJoystickArea.addEventListener("touchstart", (e) => {
         e.preventDefault();
-        const touch = e.touches[0];
-        const rect = joystickArea.getBoundingClientRect();
-
-        this.touchControls.joystick.active = true;
-        this.touchControls.joystick.startX = touch.clientX - rect.left;
-        this.touchControls.joystick.startY = touch.clientY - rect.top;
+        this.handleMoveJoystickStart(e.touches[0], moveJoystickArea);
       });
 
-      joystickArea.addEventListener("touchmove", (e) => {
-        if (!this.touchControls.joystick.active) return;
+      moveJoystickArea.addEventListener("touchmove", (e) => {
         e.preventDefault();
+        this.handleMoveJoystickMove(e.touches[0], moveJoystickArea);
+      });
 
-        const touch = e.touches[0];
-        const rect = joystickArea.getBoundingClientRect();
+      moveJoystickArea.addEventListener("touchend", (e) => {
+        e.preventDefault();
+        this.handleMoveJoystickEnd();
+      });
 
-        let moveX =
-          touch.clientX - rect.left - this.touchControls.joystick.startX;
-        let moveY =
-          touch.clientY - rect.top - this.touchControls.joystick.startY;
+      // Handle move joystick mouse events
+      moveJoystickArea.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        this.handleMoveJoystickStart(e, moveJoystickArea);
 
-        // Calculate distance from center
-        const distance = Math.sqrt(moveX * moveX + moveY * moveY);
-        const maxDist = this.touchControls.joystick.maxDistance;
+        const handleMouseMove = (e) => {
+          this.handleMoveJoystickMove(e, moveJoystickArea);
+        };
 
-        // Limit to max distance
-        if (distance > maxDist) {
-          const ratio = maxDist / distance;
-          moveX *= ratio;
-          moveY *= ratio;
-        }
+        const handleMouseUp = () => {
+          this.handleMoveJoystickEnd();
+          document.removeEventListener("mousemove", handleMouseMove);
+          document.removeEventListener("mouseup", handleMouseUp);
+        };
 
-        // Update joystick position visually
-        const joystick = document.getElementById("joystick");
-        joystick.style.transform = `translate(${moveX}px, ${moveY}px)`;
+        document.addEventListener("mousemove", handleMouseMove);
+        document.addEventListener("mouseup", handleMouseUp);
+      });
 
-        // Move player based on joystick position
+      //AIM JOYSTICK
+      // Handle aim joystick touch events
+      aimJoystickArea.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        this.touchControls.aimJoystick.lastTapTime = Date.now();
+        this.handleAimJoystickStart(e.touches[0], aimJoystickArea);
+      });
+
+      aimJoystickArea.addEventListener("touchmove", (e) => {
+        e.preventDefault();
+        this.handleAimJoystickMove(e.touches[0], aimJoystickArea);
+      });
+
+      aimJoystickArea.addEventListener("touchend", (e) => {
+        e.preventDefault();
+        // Calculate time elapsed since touch start
+        const elapsed = Date.now() - this.touchControls.aimJoystick.lastTapTime;
+
+        // If this was a quick tap, fire!
         if (
-          this.playerId &&
-          this.gameState.players[this.playerId] &&
-          !this.gameState.players[this.playerId].stunned
+          elapsed < this.touchControls.aimJoystick.tapThreshold &&
+          Math.abs(this.touchControls.aimJoystick.moveX) < 10 &&
+          Math.abs(this.touchControls.aimJoystick.moveY) < 10
         ) {
-          const player = this.gameState.players[this.playerId];
-          const moveSpeed = 4;
-
-          // Scale joystick movement to game movement
-          const normalizedX = (moveX / maxDist) * moveSpeed;
-          const normalizedY = (moveY / maxDist) * moveSpeed;
-
-          this.sendMove(player.x + normalizedX, player.y + normalizedY);
-        }
-      });
-
-      // Reset joystick on touch end
-      joystickArea.addEventListener("touchend", (e) => {
-        e.preventDefault();
-        this.touchControls.joystick.active = false;
-
-        // Reset joystick position visually
-        const joystick = document.getElementById("joystick");
-        joystick.style.transform = "translate(0px, 0px)";
-      });
-
-      // Mouse events for joystick (for non-touch devices)
-      joystickArea.addEventListener("mousedown", (e) => {
-        e.preventDefault();
-        const rect = joystickArea.getBoundingClientRect();
-
-        this.touchControls.joystick.active = true;
-        this.touchControls.joystick.startX = e.clientX - rect.left;
-        this.touchControls.joystick.startY = e.clientY - rect.top;
-      });
-
-      document.addEventListener("mousemove", (e) => {
-        if (!this.touchControls.joystick.active) return;
-
-        const rect = joystickArea.getBoundingClientRect();
-
-        let moveX = e.clientX - rect.left - this.touchControls.joystick.startX;
-        let moveY = e.clientY - rect.top - this.touchControls.joystick.startY;
-
-        // Calculate distance from center
-        const distance = Math.sqrt(moveX * moveX + moveY * moveY);
-        const maxDist = this.touchControls.joystick.maxDistance;
-
-        // Limit to max distance
-        if (distance > maxDist) {
-          const ratio = maxDist / distance;
-          moveX *= ratio;
-          moveY *= ratio;
+          this.sendShoot();
         }
 
-        // Update joystick position visually
-        const joystick = document.getElementById("joystick");
-        joystick.style.transform = `translate(${moveX}px, ${moveY}px)`;
-
-        // Move player based on joystick position
-        if (
-          this.playerId &&
-          this.gameState.players[this.playerId] &&
-          !this.gameState.players[this.playerId].stunned
-        ) {
-          const player = this.gameState.players[this.playerId];
-          const moveSpeed = 4;
-
-          // Scale joystick movement to game movement
-          const normalizedX = (moveX / maxDist) * moveSpeed;
-          const normalizedY = (moveY / maxDist) * moveSpeed;
-
-          this.sendMove(player.x + normalizedX, player.y + normalizedY);
-        }
+        this.handleAimJoystickEnd();
       });
 
-      document.addEventListener("mouseup", () => {
-        if (!this.touchControls.joystick.active) return;
-
-        this.touchControls.joystick.active = false;
-
-        // Reset joystick position visually
-        const joystick = document.getElementById("joystick");
-        joystick.style.transform = "translate(0px, 0px)";
-      });
-
-      // Fire button events
-      fireButton.addEventListener("touchstart", (e) => {
+      // Handle aim joystick mouse events
+      aimJoystickArea.addEventListener("mousedown", (e) => {
         e.preventDefault();
-        this.sendShoot();
-      });
+        this.touchControls.aimJoystick.lastTapTime = Date.now();
+        this.handleAimJoystickStart(e, aimJoystickArea);
 
-      fireButton.addEventListener("mousedown", (e) => {
-        e.preventDefault();
-        this.sendShoot();
+        const handleMouseMove = (e) => {
+          this.handleAimJoystickMove(e, aimJoystickArea);
+        };
+
+        const handleMouseUp = () => {
+          // Calculate time elapsed since mouse down
+          const elapsed =
+            Date.now() - this.touchControls.aimJoystick.lastTapTime;
+
+          // If this was a quick click, fire!
+          if (
+            elapsed < this.touchControls.aimJoystick.tapThreshold &&
+            Math.abs(this.touchControls.aimJoystick.moveX) < 10 &&
+            Math.abs(this.touchControls.aimJoystick.moveY) < 10
+          ) {
+            this.sendShoot();
+          }
+
+          this.handleAimJoystickEnd();
+          document.removeEventListener("mousemove", handleMouseMove);
+          document.removeEventListener("mouseup", handleMouseUp);
+        };
+
+        document.addEventListener("mousemove", handleMouseMove);
+        document.addEventListener("mouseup", handleMouseUp);
       });
     },
+    handleMoveJoystickStart(event, joystickArea) {
+      const rect = joystickArea.getBoundingClientRect();
+
+      this.touchControls.moveJoystick.active = true;
+      this.touchControls.moveJoystick.startX = event.clientX - rect.left;
+      this.touchControls.moveJoystick.startY = event.clientY - rect.top;
+    },
+
+    handleMoveJoystickMove(event, joystickArea) {
+      if (!this.touchControls.moveJoystick.active) return;
+
+      const rect = joystickArea.getBoundingClientRect();
+      const joystick = document.getElementById("moveJoystick");
+      const maxDist = this.touchControls.moveJoystick.maxDistance;
+
+      let moveX =
+        event.clientX - rect.left - this.touchControls.moveJoystick.startX;
+      let moveY =
+        event.clientY - rect.top - this.touchControls.moveJoystick.startY;
+
+      // Calculate distance from center
+      const distance = Math.sqrt(moveX * moveX + moveY * moveY);
+
+      // Limit to max distance
+      if (distance > maxDist) {
+        const ratio = maxDist / distance;
+        moveX *= ratio;
+        moveY *= ratio;
+      }
+
+      // Store movement values
+      this.touchControls.moveJoystick.moveX = moveX;
+      this.touchControls.moveJoystick.moveY = moveY;
+
+      // Update joystick position visually
+      joystick.style.transform = `translate(${moveX}px, ${moveY}px)`;
+
+      // Move player based on joystick position
+      if (
+        this.playerId &&
+        this.gameState.players[this.playerId] &&
+        !this.gameState.players[this.playerId].stunned
+      ) {
+        const player = this.gameState.players[this.playerId];
+        const moveSpeed = 4;
+
+        // Scale joystick movement to game movement
+        const normalizedX = (moveX / maxDist) * moveSpeed;
+        const normalizedY = (moveY / maxDist) * moveSpeed;
+
+        this.sendMove(player.x + normalizedX, player.y + normalizedY);
+      }
+    },
+
+    handleMoveJoystickEnd() {
+      if (!this.touchControls.moveJoystick.active) return;
+
+      this.touchControls.moveJoystick.active = false;
+      this.touchControls.moveJoystick.moveX = 0;
+      this.touchControls.moveJoystick.moveY = 0;
+
+      // Reset joystick position visually
+      const joystick = document.getElementById("moveJoystick");
+      joystick.style.transform = "translate(0px, 0px)";
+    },
+
+    handleAimJoystickStart(event, joystickArea) {
+      const rect = joystickArea.getBoundingClientRect();
+
+      this.touchControls.aimJoystick.active = true;
+      this.touchControls.aimJoystick.startX = event.clientX - rect.left;
+      this.touchControls.aimJoystick.startY = event.clientY - rect.top;
+    },
+
+    handleAimJoystickMove(event, joystickArea) {
+      if (!this.touchControls.aimJoystick.active) return;
+
+      const rect = joystickArea.getBoundingClientRect();
+      const joystick = document.getElementById("aimJoystick");
+      const aimLine = joystickArea.querySelector(".aim-line");
+      const maxDist = this.touchControls.aimJoystick.maxDistance;
+
+      let moveX =
+        event.clientX - rect.left - this.touchControls.aimJoystick.startX;
+      let moveY =
+        event.clientY - rect.top - this.touchControls.aimJoystick.startY;
+
+      // Calculate distance from center
+      const distance = Math.sqrt(moveX * moveX + moveY * moveY);
+
+      // Limit to max distance
+      if (distance > maxDist) {
+        const ratio = maxDist / distance;
+        moveX *= ratio;
+        moveY *= ratio;
+      }
+
+      // Store movement values
+      this.touchControls.aimJoystick.moveX = moveX * 2; // Multiply for wider range
+      this.touchControls.aimJoystick.moveY = moveY * 2;
+
+      // Update joystick position visually
+      joystick.style.transform = `translate(${moveX}px, ${moveY}px)`;
+
+      // Calculate angle for aiming
+      if (
+        this.playerId &&
+        this.gameState.players[this.playerId] &&
+        !this.gameState.players[this.playerId].stunned
+      ) {
+        // Calculate angle from joystick displacement
+        const angle = Math.atan2(moveY, moveX);
+
+        // Update aim line rotation
+        aimLine.style.transform = `rotate(${angle}rad)`;
+
+        // Send aim update to server
+        this.sendAim(angle);
+      }
+    },
+
+    handleAimJoystickEnd() {
+      if (!this.touchControls.aimJoystick.active) return;
+
+      this.touchControls.aimJoystick.active = false;
+      this.touchControls.aimJoystick.moveX = 0;
+      this.touchControls.aimJoystick.moveY = 0;
+
+      // Reset joystick position visually
+      const joystick = document.getElementById("aimJoystick");
+      joystick.style.transform = "translate(0px, 0px)";
+    },
+
     //interpolation lerp function
     lerp(a, b, t) {
       return a + (b - a) * t;
