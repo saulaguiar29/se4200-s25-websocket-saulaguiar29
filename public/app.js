@@ -1,0 +1,252 @@
+const app = Vue.createApp({
+  data() {
+    return {
+      socket: null,
+      playerId: null,
+      gameState: {
+        players: {},
+        shields: [],
+        arrows: [],
+        towerHP: { left: 100, right: 100 },
+      },
+      keys: {},
+      aimPosition: { x: 0, y: 0 },
+      arrowSprite: new Image(),
+      shieldSprite: new Image(),
+      towerSprite: new Image(),
+    };
+  },
+  mounted() {
+    // Use the existing canvas instead of creating a new one
+    const canvas = document.getElementById("gameCanvas");
+    this.ctx = canvas.getContext("2d");
+
+    // Load sprites
+    this.arrowSprite.src = "sprites/arrow.png";
+    this.shieldSprite.src = "sprites/shield.png";
+    this.towerSprite.src = "sprites/tower.png";
+
+    // WebSocket setup
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    this.socket = new WebSocket(`${protocol}//${window.location.host}`);
+
+    this.socket.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      if (data.type === "playerId") {
+        this.playerId = data.id;
+      } else if (data.type === "updateState") {
+        this.gameState = data;
+      } else if (data.type === "stunned") {
+        if (data.target === this.playerId) {
+          console.log("You were stunned!");
+        }
+      } else if (data.type === "gameReset") {
+        console.log(`Game over! ${data.winner} side wins!`);
+      }
+    };
+
+    // Input events
+    window.addEventListener("keydown", (e) => {
+      this.keys[e.key] = true;
+      // Prevent scrolling when using arrow keys
+      if (
+        ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)
+      ) {
+        e.preventDefault();
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      this.keys[e.key] = false;
+    });
+
+    // Mouse movement for aiming
+    canvas.addEventListener("mousemove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+
+      this.aimPosition = { x, y };
+
+      if (
+        this.playerId &&
+        this.gameState.players[this.playerId] &&
+        !this.gameState.players[this.playerId].stunned
+      ) {
+        // Calculate aim angle
+        const player = this.gameState.players[this.playerId];
+        const angle = Math.atan2(y - player.y, x - player.x);
+        this.sendAim(angle);
+      }
+    });
+
+    // Mouse click for shooting
+    canvas.addEventListener("click", () => {
+      if (
+        this.playerId &&
+        this.gameState.players[this.playerId] &&
+        !this.gameState.players[this.playerId].stunned
+      ) {
+        this.sendShoot();
+      }
+    });
+
+    requestAnimationFrame(this.gameLoop);
+  },
+  methods: {
+    gameLoop() {
+      if (!this.playerId || !this.gameState.players[this.playerId]) {
+        requestAnimationFrame(this.gameLoop);
+        return;
+      }
+
+      const player = this.gameState.players[this.playerId];
+      const moveSpeed = 4;
+
+      if (!player.stunned) {
+        // Handle keyboard movement
+        let moveX = 0;
+        let moveY = 0;
+
+        if (this.keys["ArrowLeft"] || this.keys["a"]) moveX -= moveSpeed;
+        if (this.keys["ArrowRight"] || this.keys["d"]) moveX += moveSpeed;
+        if (this.keys["ArrowUp"] || this.keys["w"]) moveY -= moveSpeed;
+        if (this.keys["ArrowDown"] || this.keys["s"]) moveY += moveSpeed;
+
+        if (moveX !== 0 || moveY !== 0) {
+          this.sendMove(player.x + moveX, player.y + moveY);
+        }
+
+        // Shoot with spacebar
+        if (this.keys[" "]) {
+          this.sendShoot();
+          this.keys[" "] = false; // prevent spamming
+        }
+      }
+
+      this.renderGame();
+      requestAnimationFrame(this.gameLoop);
+    },
+    sendMove(x, y) {
+      if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+        this.socket.send(JSON.stringify({ type: "move", x, y }));
+      }
+    },
+    sendAim(angle) {
+      if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+        this.socket.send(JSON.stringify({ type: "aim", angle }));
+      }
+    },
+    sendShoot() {
+      if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+        this.socket.send(JSON.stringify({ type: "shoot" }));
+      }
+    },
+    renderGame() {
+      const ctx = this.ctx;
+      ctx.clearRect(0, 0, 400, 300);
+
+      // Background
+      ctx.fillStyle = "#e0f7fa";
+      ctx.fillRect(0, 0, 400, 300);
+
+      // Ground
+      ctx.fillStyle = "#4caf50";
+      ctx.fillRect(0, 270, 400, 30);
+
+      // Middle line
+      ctx.strokeStyle = "#90a4ae";
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(200, 0);
+      ctx.lineTo(200, 300);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Draw towers
+      ctx.drawImage(this.towerSprite, 0, 130, 40, 40);
+      ctx.drawImage(this.towerSprite, 360, 130, 40, 40);
+
+      // Draw tower health bars
+      ctx.fillStyle = "red";
+      ctx.fillRect(10, 10, this.gameState.towerHP.left, 10);
+      ctx.fillRect(
+        390 - this.gameState.towerHP.right,
+        10,
+        this.gameState.towerHP.right,
+        10
+      );
+
+      // Tower HP text
+      ctx.fillStyle = "black";
+      ctx.font = "12px Arial";
+      ctx.fillText(`HP: ${this.gameState.towerHP.left}`, 10, 35);
+      ctx.fillText(`HP: ${this.gameState.towerHP.right}`, 350, 35);
+
+      // Draw shields
+      for (const s of this.gameState.shields) {
+        ctx.drawImage(this.shieldSprite, s.x - 16, s.y - 16, 32, 32);
+      }
+
+      // Draw players
+      for (const id in this.gameState.players) {
+        const p = this.gameState.players[id];
+        const isCurrentPlayer = id === this.playerId;
+
+        // Save context for rotation
+        ctx.save();
+
+        // Translate to player position
+        ctx.translate(p.x, p.y);
+
+        // Rotate based on aim angle
+        ctx.rotate(p.aimAngle);
+
+        // Draw arrow monkey
+        ctx.drawImage(this.arrowSprite, -16, -16, 32, 32);
+
+        // Restore context
+        ctx.restore();
+
+        // Show stun effect
+        if (p.stunned) {
+          ctx.fillStyle = "rgba(255, 255, 0, 0.5)";
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 20, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Show aiming line for current player
+        if (isCurrentPlayer && !p.stunned) {
+          ctx.strokeStyle = "rgba(0, 0, 255, 0.7)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          const lineLength = 30;
+          ctx.lineTo(
+            p.x + Math.cos(p.aimAngle) * lineLength,
+            p.y + Math.sin(p.aimAngle) * lineLength
+          );
+          ctx.stroke();
+
+          // Show "YOU" label
+          ctx.fillStyle = "blue";
+          ctx.font = "10px Arial";
+          ctx.fillText("YOU", p.x - 10, p.y - 20);
+        }
+      }
+
+      // Draw arrows
+      for (const a of this.gameState.arrows) {
+        // Rotate arrow based on movement direction
+        ctx.save();
+        ctx.translate(a.x, a.y);
+        ctx.rotate(a.angle);
+        ctx.drawImage(this.arrowSprite, -8, -8, 16, 16);
+        ctx.restore();
+      }
+    },
+  },
+});
+
+app.mount("#app");
