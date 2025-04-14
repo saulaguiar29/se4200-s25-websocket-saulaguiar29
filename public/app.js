@@ -154,11 +154,43 @@ const app = Vue.createApp({
     setupTouchControls() {
       const moveJoystickArea = document.getElementById("moveJoystickArea");
       const aimJoystickArea = document.getElementById("aimJoystickArea");
+      const moveJoystick = document.getElementById("moveJoystick");
+      const aimJoystick = document.getElementById("aimJoystick");
 
-      // Create aim line indicator
-      const aimLine = document.createElement("div");
-      aimLine.className = "aim-line";
-      aimJoystickArea.appendChild(aimLine);
+      // Create aim line indicator if it doesn't exist
+      if (!aimJoystickArea.querySelector(".aim-line")) {
+        const aimLine = document.createElement("div");
+        aimLine.className = "aim-line";
+        aimJoystickArea.appendChild(aimLine);
+      }
+
+      // Check if device is mobile
+      this.isMobile =
+        /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+          navigator.userAgent
+        );
+
+      // Initialize touch controls data structure
+      this.touchControls = {
+        moveJoystick: {
+          active: false,
+          startX: 0,
+          startY: 0,
+          moveX: 0,
+          moveY: 0,
+          maxDistance: 40,
+        },
+        aimJoystick: {
+          active: false,
+          startX: 0,
+          startY: 0,
+          moveX: 0,
+          moveY: 0,
+          maxDistance: 40,
+          lastTapTime: 0,
+          tapThreshold: 200,
+        },
+      };
 
       //MOVE JOYSTICK
       // Handle move joystick touch events
@@ -172,12 +204,11 @@ const app = Vue.createApp({
         this.handleMoveJoystickMove(e.touches[0], moveJoystickArea);
       });
 
-      moveJoystickArea.addEventListener("touchend", (e) => {
-        e.preventDefault();
+      moveJoystickArea.addEventListener("touchend", () => {
         this.handleMoveJoystickEnd();
       });
 
-      // Handle move joystick mouse events
+      // Handle move joystick mouse events for testing on desktop
       moveJoystickArea.addEventListener("mousedown", (e) => {
         e.preventDefault();
         this.handleMoveJoystickStart(e, moveJoystickArea);
@@ -209,9 +240,7 @@ const app = Vue.createApp({
         this.handleAimJoystickMove(e.touches[0], aimJoystickArea);
       });
 
-      aimJoystickArea.addEventListener("touchend", (e) => {
-        e.preventDefault();
-        // Calculate time elapsed since touch start
+      aimJoystickArea.addEventListener("touchend", () => {
         const elapsed = Date.now() - this.touchControls.aimJoystick.lastTapTime;
 
         // If this was a quick tap, fire!
@@ -226,7 +255,7 @@ const app = Vue.createApp({
         this.handleAimJoystickEnd();
       });
 
-      // Handle aim joystick mouse events
+      // Handle aim joystick mouse events for testing on desktop
       aimJoystickArea.addEventListener("mousedown", (e) => {
         e.preventDefault();
         this.touchControls.aimJoystick.lastTapTime = Date.now();
@@ -237,7 +266,6 @@ const app = Vue.createApp({
         };
 
         const handleMouseUp = () => {
-          // Calculate time elapsed since mouse down
           const elapsed =
             Date.now() - this.touchControls.aimJoystick.lastTapTime;
 
@@ -258,13 +286,26 @@ const app = Vue.createApp({
         document.addEventListener("mousemove", handleMouseMove);
         document.addEventListener("mouseup", handleMouseUp);
       });
+
+      // Make mobile controls visible if on mobile device
+      if (this.isMobile) {
+        document.querySelector(".mobile-controls").style.display = "flex";
+      } else {
+        // Optional: show mobile controls on desktop for testing
+        document.querySelector(".mobile-controls").style.display = "flex";
+      }
     },
+
     handleMoveJoystickStart(event, joystickArea) {
       const rect = joystickArea.getBoundingClientRect();
+      const joystick = document.getElementById("moveJoystick");
 
       this.touchControls.moveJoystick.active = true;
       this.touchControls.moveJoystick.startX = event.clientX - rect.left;
       this.touchControls.moveJoystick.startY = event.clientY - rect.top;
+
+      // Reset joystick position to center first
+      joystick.style.transform = `translate(-50%, -50%)`;
     },
 
     handleMoveJoystickMove(event, joystickArea) {
@@ -274,6 +315,7 @@ const app = Vue.createApp({
       const joystick = document.getElementById("moveJoystick");
       const maxDist = this.touchControls.moveJoystick.maxDistance;
 
+      // Calculate movement from center
       let moveX =
         event.clientX - rect.left - this.touchControls.moveJoystick.startX;
       let moveY =
@@ -293,8 +335,8 @@ const app = Vue.createApp({
       this.touchControls.moveJoystick.moveX = moveX;
       this.touchControls.moveJoystick.moveY = moveY;
 
-      // Update joystick position visually
-      joystick.style.transform = `translate(${moveX}px, ${moveY}px)`;
+      // Update joystick position visually (add to the default -50% offset)
+      joystick.style.transform = `translate(calc(-50% + ${moveX}px), calc(-50% + ${moveY}px))`;
 
       // Move player based on joystick position
       if (
@@ -322,15 +364,19 @@ const app = Vue.createApp({
 
       // Reset joystick position visually
       const joystick = document.getElementById("moveJoystick");
-      joystick.style.transform = "translate(0px, 0px)";
+      joystick.style.transform = `translate(-50%, -50%)`;
     },
 
     handleAimJoystickStart(event, joystickArea) {
       const rect = joystickArea.getBoundingClientRect();
+      const joystick = document.getElementById("aimJoystick");
 
       this.touchControls.aimJoystick.active = true;
       this.touchControls.aimJoystick.startX = event.clientX - rect.left;
       this.touchControls.aimJoystick.startY = event.clientY - rect.top;
+
+      // Reset joystick position to center first
+      joystick.style.transform = `translate(-50%, -50%)`;
     },
 
     handleAimJoystickMove(event, joystickArea) {
@@ -357,11 +403,11 @@ const app = Vue.createApp({
       }
 
       // Store movement values
-      this.touchControls.aimJoystick.moveX = moveX * 2; // Multiply for wider range
-      this.touchControls.aimJoystick.moveY = moveY * 2;
+      this.touchControls.aimJoystick.moveX = moveX;
+      this.touchControls.aimJoystick.moveY = moveY;
 
-      // Update joystick position visually
-      joystick.style.transform = `translate(${moveX}px, ${moveY}px)`;
+      // Update joystick position visually (add to the default -50% offset)
+      joystick.style.transform = `translate(calc(-50% + ${moveX}px), calc(-50% + ${moveY}px))`;
 
       // Calculate angle for aiming
       if (
@@ -372,7 +418,8 @@ const app = Vue.createApp({
         // Calculate angle from joystick displacement
         const angle = Math.atan2(moveY, moveX);
 
-        // Update aim line rotation
+        // Update aim line rotation and make it visible
+        aimLine.style.display = "block";
         aimLine.style.transform = `rotate(${angle}rad)`;
 
         // Send aim update to server
@@ -389,7 +436,7 @@ const app = Vue.createApp({
 
       // Reset joystick position visually
       const joystick = document.getElementById("aimJoystick");
-      joystick.style.transform = "translate(0px, 0px)";
+      joystick.style.transform = `translate(-50%, -50%)`;
     },
 
     //interpolation lerp function

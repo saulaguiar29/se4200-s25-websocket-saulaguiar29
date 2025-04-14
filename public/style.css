@@ -183,6 +183,7 @@ p {
   left: 50%;
   transform-origin: bottom center;
   pointer-events: none;
+  display: none;
 }
 
 /* Make controls responsive */
