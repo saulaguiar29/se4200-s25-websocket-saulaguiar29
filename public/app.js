@@ -34,7 +34,7 @@ const app = Vue.createApp({
           moveY: 0,
           maxDistance: 40,
           lastTapTime: 0,
-          tapThreshold: 200, //tap and release to count as tap
+          tapThreshold: 2000, //tap and release to count as tap
         },
       },
       keys: {},
