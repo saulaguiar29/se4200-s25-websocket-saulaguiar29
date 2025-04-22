@@ -16,13 +16,6 @@
     <div id="app">
       <h1 style="text-align: center">Monkey Pong Tower Defense</h1>
       <canvas id="gameCanvas" width="400" height="300"></canvas>
-      <div class="instructions">
-        <p><strong>Controls:</strong></p>
-        <p>wasd or Arrow Keys - Move your monkey</p>
-        <p>Mouse - Aim</p>
-        <p>Space or Click - Shoot arrows</p>
-        <p>Destroy the enemy tower but protect yours!</p>
-      </div>
       <div class="game-status" v-if="gameOver">
         <h2>
           {{ winner === "left" ? "Left Side Wins!" : "Right Side Wins!" }}
@@ -40,8 +33,15 @@
           <div id="aimJoystickArea" class="joystick-area aim-joystick">
             <div id="aimJoystick" class="joystick"></div>
           </div>
-          <div class="joystick-label">AIM & TAP TO FIRE</div>
+          <div class="joystick-label">AIM</div>
         </div>
+      </div>
+      <div class="instructions">
+        <p><strong>Controls:</strong></p>
+        <p>wasd or Arrow Keys - Move your monkey</p>
+        <p>Mouse - Aim</p>
+        <p>Space or Click - Shoot arrows</p>
+        <p>Destroy the enemy tower but protect yours!</p>
       </div>
     </div>
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
